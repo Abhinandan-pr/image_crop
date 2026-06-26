@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ImgCraft Studio | Pro Image Editor & Compressor</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+    <style>
+        :root {
+            --primary: #4F46E5;
+            --primary-hover: #4338CA;
+            --bg: #F3F4F6;
+            --panel-bg: #FFFFFF;
+            --text-main: #1F2937;
+            --text-muted: #6B7280;
+            --border: #E5E7EB;
+            --success: #10B981;
+            --success-hover: #059669;
+            --accent: #F59E0B;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { background-color: var(--bg); color: var(--text-main); display: flex; flex-direction: column; height: 100vh; }
+        
+        header { background-color: var(--panel-bg); padding: 1rem 2rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        .logo { font-size: 1.5rem; font-weight: bold; color: var(--primary); }
+        .ad-banner-top { background-color: #e5e7eb; padding: 10px 20px; border-radius: 4px; font-size: 0.8rem; color: var(--text-muted); border: 1px dashed #9ca3af; }
+
+        .workspace { display: flex; flex: 1; overflow: hidden; padding: 1rem; gap: 1rem; }
+        
+        /* Sidebar Panel (Scrollable for mobile/small screens) */
+        .controls-panel { width: 380px; background: var(--panel-bg); border-radius: 8px; padding: 1.5rem; overflow-y: auto; box-shadow: 0 1px 3px rgba(0,0,0,0.1); display: flex; flex-direction: column; gap: 1.5rem; }
+        .control-group { display: flex; flex-direction: column; gap: 0.5rem; }
+        .control-group label { font-weight: 600; font-size: 0.95rem; border-bottom: 2px solid var(--bg); padding-bottom: 4px; }
+        .control-group span { font-size: 0.85rem; color: var(--text-muted); display: flex; justify-content: space-between; }
+        
+        input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; }
+        select, input[type="file"] { width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 4px; cursor: pointer; background: white; }
+        
+        .btn { padding: 0.75rem; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; transition: background 0.2s; text-align: center; font-size: 0.95rem; }
+        .btn-primary { background-color: var(--primary); color: white; flex: 1; }
+        .btn-primary:hover { background-color: var(--primary-hover); }
+        .btn-secondary { background-color: #E5E7EB; color: var(--text-main); flex: 1; }
+        .btn-secondary:hover { background-color: #D1D5DB; }
+        .btn-success { background-color: var(--success); color: white; flex: 1; }
+        .btn-success:hover { background-color: var(--success-hover); }
+        .btn-accent { background-color: var(--accent); color: white; flex: 1; }
+        .btn-accent:hover { background-color: #D97706; }
+
+        .flex-row { display: flex; gap: 0.5rem; }
+        .flex-col { display: flex; flex-direction: column; gap: 0.5rem; }
+        .mt-1 { margin-top: 0.5rem; }
+
+        .gallery { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 5px; }
+        .thumbnail { width: 60px; height: 60px; object-fit: cover; border-radius: 4px; border: 2px solid transparent; cursor: pointer; opacity: 0.6; transition: 0.2s; }
+        .thumbnail:hover { opacity: 1; }
+        .thumbnail.active { border-color: var(--primary); opacity: 1; }
+
+        .size-alert { background-color: #EEF2FF; border: 1px solid #C7D2FE; padding: 10px; border-radius: 6px; font-size: 0.85rem; }
+        .size-alert strong { color: var(--primary); }
+
+        .main-area { flex: 1; display: flex; flex-direction: column; gap: 1rem; }
+        .canvas-container { flex: 1; background: var(--panel-bg); border-radius: 8px; display: flex; align-items: center; justify-content: center; padding: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1); overflow: hidden; background-image: radial-gradient(#d1d5db 1px, transparent 1px); background-size: 20px 20px; position: relative; }
+        
+        img#cropTarget { max-width: 100%; max-height: 100%; display: none; }
+        canvas#previewCanvas { max-width: 100%; max-height: 100%; object-fit: contain; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        
+        .empty-state { text-align: center; color: var(--text-muted); position: absolute; }
+        .hidden { display: none !important; }
+
+        /* Responsive Layout for Mobile Phones */
+        @media (max-width: 768px) {
+            body { height: auto; overflow: auto; }
+            .workspace { flex-direction: column; height: auto; overflow: visible; }
+            .controls-panel { width: 100%; }
+            .canvas-container { min-height: 300px; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo">ImgCraft Studio</div>
+        <div class="ad-banner-top">AdSense Banner Space</div>
+    </header>
+
+    <div class="workspace">
+        <div class="controls-panel">
+            
+            <div class="control-group">
+                <label>1. Upload Images</label>
+                <input type="file" id="imageInput" accept="image/png, image/jpeg, image/webp" multiple>
+                <div class="gallery" id="thumbnailGallery"></div>
+            </div>
+
+            <div class="control-group">
+                <label>2. Editing & Cropping</label>
+                <div class="flex-row">
+                    <button class="btn btn-secondary" id="btnCropMode">✂️ Crop Image</button>
+                    <button class="btn btn-success hidden" id="btnApplyCrop">✅ Apply Crop</button>
+                    <button class="btn btn-secondary hidden" id="btnCancelCrop">❌ Cancel</button>
+                </div>
+                <span>Brightness <span><span id="brightVal">100</span>%</span></span>
+                <input type="range" id="brightness" min="0" max="200" value="100">
+                <span>Contrast <span><span id="contrastVal">100</span>%</span></span>
+                <input type="range" id="contrast" min="0" max="200" value="100">
+            </div>
+
+            <div class="control-group">
+                <label>3. Format & Compress</label>
+                <select id="formatSelect">
+                    <option value="image/jpeg">JPG / JPEG (Lossy)</option>
+                    <option value="image/webp">WebP (Best Compression)</option>
+                    <option value="image/png">PNG (Lossless)</option>
+                    <option value="application/pdf">PDF Document</option>
+                </select>
+
+                <div id="qualityGroup">
+                    <span>Quality Level <span><span id="qualityVal">85</span>%</span></span>
+                    <input type="range" id="quality" min="1" max="100" value="85">
+                </div>
+
+                <div class="size-alert" id="sizeDisplay" style="display: none;">
+                    Current Orig. Size: <span id="origSize">0 KB</span><br>
+                    Est. Output Size: <strong id="newSize">0 KB</strong>
+                </div>
+            </div>
+
+            <div class="control-group mt-1">
+                <label>4. Export Options</label>
+                <div class="flex-col">
+                    <button class="btn btn-primary" id="downloadCurrentBtn">⬇️ Download Selected File</button>
+                    
+                    <button class="btn btn-success" id="downloadAllBtn">📦 Download All (As Single ZIP/PDF)</button>
+                    <button class="btn btn-accent" id="downloadIndividuallyBtn">🗂️ Download All (As Separate Files)</button>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="main-area">
+            <div class="canvas-container" id="canvasContainer">
+                <div class="empty-state" id="emptyState">
+                    <h3>No Images Loaded</h3>
+                    <p>Upload files to start editing.</p>
+                </div>
+                <canvas id="previewCanvas" class="hidden"></canvas>
+                <img id="cropTarget" src="" alt="Crop Target">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let uploadedFiles = []; 
+        let activeIndex = -1;
+        let cropper = null;
+        let isCropping = false;
+
+        const fileInput = document.getElementById('imageInput');
+        const gallery = document.getElementById('thumbnailGallery');
+        const canvas = document.getElementById('previewCanvas');
+        const ctx = canvas.getContext('2d');
+        const cropTarget = document.getElementById('cropTarget');
+        const emptyState = document.getElementById('emptyState');
+        const sizeDisplay = document.getElementById('sizeDisplay');
+
+        const brightnessSlider = document.getElementById('brightness');
+        const contrastSlider = document.getElementById('contrast');
+        const qualitySlider = document.getElementById('quality');
+        const formatSelect = document.getElementById('formatSelect');
+        
+        const btnCropMode = document.getElementById('btnCropMode');
+        const btnApplyCrop = document.getElementById('btnApplyCrop');
+        const btnCancelCrop = document.getElementById('btnCancelCrop');
+        const downloadAllBtn = document.getElementById('downloadAllBtn');
+        const downloadIndividuallyBtn = document.getElementById('downloadIndividuallyBtn');
+
+        function formatBytes(bytes, decimals = 2) {
+            if (!+bytes) return '0 Bytes';
+            const k = 1024;
+            const dm = decimals < 0 ? 0 : decimals;
+            const sizes = ['Bytes', 'KB', 'MB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
+        }
+
+        fileInput.addEventListener('change', (e) => {
+            const files = Array.from(e.target.files);
+            if (!files.length) return;
+
+            files.forEach((file) => {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        uploadedFiles.push({
+                            id: Date.now() + Math.random(),
+                            name: file.name,
+                            originalSize: file.size,
+                            imgObject: img,
+                            currentSrc: img.src 
+                        });
+                        renderGallery();
+                        if (activeIndex === -1) selectImage(0);
+                    };
+                    img.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        });
+
+        function renderGallery() {
+            gallery.innerHTML = '';
+            uploadedFiles.forEach((file, index) => {
+                const thumb = document.createElement('img');
+                thumb.src = file.currentSrc;
+                thumb.className = `thumbnail ${index === activeIndex ? 'active' : ''}`;
+                thumb.onclick = () => selectImage(index);
+                gallery.appendChild(thumb);
+            });
+        }
+
+        function selectImage(index) {
+            if (isCropping) cancelCrop();
+            activeIndex = index;
+            renderGallery();
+            
+            brightnessSlider.value = 100;
+            contrastSlider.value = 100;
+            document.getElementById('brightVal').innerText = 100;
+            document.getElementById('contrastVal').innerText = 100;
+
+            emptyState.classList.add('hidden');
+            canvas.classList.remove('hidden');
+            sizeDisplay.style.display = 'block';
+
+            document.getElementById('origSize').innerText = formatBytes(uploadedFiles[activeIndex].originalSize);
+            drawCanvas();
+        }
+
+        function drawCanvas() {
+            if (activeIndex === -1 || isCropping) return;
+            const img = new Image();
+            img.onload = () => {
+                canvas.width = img.width;
+                canvas.height = img.height;
+                ctx.filter = `brightness(${brightnessSlider.value}%) contrast(${contrastSlider.value}%)`;
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                calculateEstimatedSize();
+            };
+            img.src = uploadedFiles[activeIndex].currentSrc;
+        }
+
+        function calculateEstimatedSize() {
+            const format = formatSelect.value;
+            const quality = parseInt(qualitySlider.value) / 100;
+            canvas.toBlob((blob) => {
+                if (blob) document.getElementById('newSize').innerText = formatBytes(blob.size);
+            }, format, format === 'image/png' ? undefined : quality);
+        }
+
+        brightnessSlider.addEventListener('input', (e) => { document.getElementById('brightVal').innerText = e.target.value; drawCanvas(); });
+        contrastSlider.addEventListener('input', (e) => { document.getElementById('contrastVal').innerText = e.target.value; drawCanvas(); });
+        qualitySlider.addEventListener('input', (e) => { document.getElementById('qualityVal').innerText = e.target.value; calculateEstimatedSize(); });
+        
+        formatSelect.addEventListener('change', (e) => {
+            const isPdf = e.target.value === 'application/pdf';
+            const isPng = e.target.value === 'image/png';
+            
+            document.getElementById('qualityGroup').style.display = (isPng || isPdf) ? 'none' : 'block';
+            
+            if (isPdf) {
+                downloadAllBtn.innerText = "📄 Download All as Multi-page PDF";
+                downloadIndividuallyBtn.classList.add('hidden'); // PDF logic inherently stacks files
+            } else {
+                downloadAllBtn.innerText = "📦 Download All (As Single ZIP)";
+                downloadIndividuallyBtn.classList.remove('hidden');
+            }
+            calculateEstimatedSize();
+        });
+
+        // Cropping Setup
+        btnCropMode.addEventListener('click', () => {
+            if (activeIndex === -1) return;
+            isCropping = true;
+            canvas.classList.add('hidden');
+            cropTarget.classList.remove('hidden');
+            cropTarget.src = uploadedFiles[activeIndex].currentSrc;
+            
+            cropper = new Cropper(cropTarget, { viewMode: 2, background: false, responsive: true });
+
+            btnCropMode.classList.add('hidden');
+            btnApplyCrop.classList.remove('hidden');
+            btnCancelCrop.classList.remove('hidden');
+        });
+
+        btnApplyCrop.addEventListener('click', () => {
+            if (!cropper) return;
+            uploadedFiles[activeIndex].currentSrc = cropper.getCroppedCanvas().toDataURL('image/jpeg', 1.0);
+            cancelCrop();
+            renderGallery();
+            drawCanvas();
+        });
+
+        btnCancelCrop.addEventListener('click', cancelCrop);
+
+        function cancelCrop() {
+            if (cropper) { cropper.destroy(); cropper = null; }
+            isCropping = false;
+            cropTarget.classList.add('hidden');
+            canvas.classList.remove('hidden');
+            btnCropMode.classList.remove('hidden');
+            btnApplyCrop.classList.add('hidden');
+            btnCancelCrop.classList.add('hidden');
+            drawCanvas();
+        }
+
+        function getCanvasBlob(targetCanvas, format, quality) {
+            return new Promise((resolve) => { targetCanvas.toBlob(resolve, format, quality); });
+        }
+
+        async function renderToTempCanvas(fileSrc) {
+            return new Promise((resolve) => {
+                const tempCanvas = document.createElement('canvas');
+                const tempCtx = tempCanvas.getContext('2d');
+                const img = new Image();
+                img.onload = () => {
+                    tempCanvas.width = img.width;
+                    tempCanvas.height = img.height;
+                    tempCtx.filter = `brightness(${brightnessSlider.value}%) contrast(${contrastSlider.value}%)`;
+                    tempCtx.drawImage(img, 0, 0, tempCanvas.width, tempCanvas.height);
+                    resolve(tempCanvas);
+                };
+                img.src = fileSrc;
+            });
+        }
+
+        // --- EXPORT 1: SINGLE SELECTED FILE ---
+        document.getElementById('downloadCurrentBtn').addEventListener('click', () => {
+            if (activeIndex === -1) return alert("Upload an image first.");
+            if (isCropping) return alert("Please apply or cancel your crop first.");
+
+            const format = formatSelect.value;
+            const quality = parseInt(qualitySlider.value) / 100;
+            const baseName = uploadedFiles[activeIndex].name.split('.')[0];
+
+            if (format === 'application/pdf') {
+                const { jsPDF } = window.jspdf;
+                const orientation = canvas.width > canvas.height ? 'l' : 'p';
+                const doc = new jsPDF({ orientation: orientation, unit: 'px', format: [canvas.width, canvas.height] });
+                const imgData = canvas.toDataURL('image/jpeg', 1.0);
+                doc.addImage(imgData, 'JPEG', 0, 0, canvas.width, canvas.height);
+                doc.save(`${baseName}_ImgCraft.pdf`);
+            } else {
+                canvas.toBlob((blob) => {
+                    const extension = format.split('/')[1];
+                    const link = document.createElement('a');
+                    link.download = `${baseName}_ImgCraft.${extension}`;
+                    link.href = URL.createObjectURL(blob);
+                    link.click();
+                    URL.revokeObjectURL(link.href);
+                }, format, format === 'image/png' ? undefined : quality);
+            }
+        });
+
+        // --- EXPORT 2: BUNDLED ARCHIVE (ZIP OR MULTI-PAGE PDF) ---
+        downloadAllBtn.addEventListener('click', async () => {
+            if (uploadedFiles.length === 0) return alert("Upload images first.");
+            if (isCropping) return alert("Please apply or cancel your crop first.");
+
+            const originalText = downloadAllBtn.innerText;
+            downloadAllBtn.innerText = "⏳ Processing Bundles...";
+            downloadAllBtn.disabled = true;
+
+            const format = formatSelect.value;
+            const quality = parseInt(qualitySlider.value) / 100;
+
+            try {
+                if (format === 'application/pdf') {
+                    const { jsPDF } = window.jspdf;
+                    let doc = null;
+
+                    for (let i = 0; i < uploadedFiles.length; i++) {
+                        const tempCanvas = await renderToTempCanvas(uploadedFiles[i].currentSrc);
+                        const orientation = tempCanvas.width > tempCanvas.height ? 'l' : 'p';
+                        
+                        if (i === 0) {
+                            doc = new jsPDF({ orientation: orientation, unit: 'px', format: [tempCanvas.width, tempCanvas.height] });
+                        } else {
+                            doc.addPage([tempCanvas.width, tempCanvas.height], orientation);
+                            doc.setPage(i + 1);
+                        }
+                        const imgData = tempCanvas.toDataURL('image/jpeg', 1.0);
+                        doc.addImage(imgData, 'JPEG', 0, 0, tempCanvas.width, tempCanvas.height);
+                    }
+                    doc.save(`ImgCraft_Bulk_Document.pdf`);
+                } else {
+                    const zip = new JSZip();
+                    const extension = format.split('/')[1];
+
+                    for (let i = 0; i < uploadedFiles.length; i++) {
+                        const file = uploadedFiles[i];
+                        const baseName = file.name.split('.')[0];
+                        const tempCanvas = await renderToTempCanvas(file.currentSrc);
+                        const blob = await getCanvasBlob(tempCanvas, format, format === 'image/png' ? undefined : quality);
+                        zip.file(`${baseName}_converted.${extension}`, blob);
+                    }
+
+                    const zipContent = await zip.generateAsync({ type: "blob" });
+                    const link = document.createElement('a');
+                    link.download = `ImgCraft_Archive.zip`;
+                    link.href = URL.createObjectURL(zipContent);
+                    link.click();
+                    URL.revokeObjectURL(link.href);
+                }
+            } catch (err) {
+                console.error(err);
+            } finally {
+                downloadAllBtn.innerText = originalText;
+                downloadAllBtn.disabled = false;
+            }
+        });
+
+        // --- NEW EXPORT 3: BATCH INDIVIDUAL SINGLE DOWNLOADS (MOBILE SAFE) ---
+        downloadIndividuallyBtn.addEventListener('click', async () => {
+            if (uploadedFiles.length === 0) return alert("Upload images first.");
+            if (isCropping) return alert("Please apply or cancel your crop first.");
+
+            const originalText = downloadIndividuallyBtn.innerText;
+            downloadIndividuallyBtn.innerText = "⏳ Initializing Staggered Downloads...";
+            downloadIndividuallyBtn.disabled = true;
+
+            const format = formatSelect.value;
+            const quality = parseInt(qualitySlider.value) / 100;
+            const extension = format.split('/')[1];
+
+            // Alert mobile user if they haven't allowed multiple downloads yet
+            alert("Starting batch downloads. If your phone asks for permission to download multiple files, please tap 'Allow'.");
+
+            for (let i = 0; i < uploadedFiles.length; i++) {
+                const file = uploadedFiles[i];
+                const baseName = file.name.split('.')[0];
+                
+                // Process current item filters in loop
+                const tempCanvas = await renderToTempCanvas(file.currentSrc);
+                const blob = await getCanvasBlob(tempCanvas, format, format === 'image/png' ? undefined : quality);
+                const fileUrl = URL.createObjectURL(blob);
+
+                // Stagger downloads by 300ms intervals to bypass mobile browser blockades
+                await new Promise((resolve) => {
+                    setTimeout(() => {
+                        const link = document.createElement('a');
+                        link.download = `${baseName}_ImgCraft_${i+1}.${extension}`;
+                        link.href = fileUrl;
+                        document.body.appendChild(link); // Required for certain mobile browsers
+                        link.click();
+                        document.body.removeChild(link);
+                        
+                        // Clean memory footprint right after action trigger
+                        setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
+                        resolve();
+                    }, 300);
+                });
+            }
+
+            downloadIndividuallyBtn.innerText = originalText;
+            downloadIndividuallyBtn.disabled = false;
+        });
+    </script>
+</body>
+</html>
