@@ -9,6 +9,7 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 
     <style>
         :root {
@@ -72,6 +73,20 @@
         
         .empty-state { text-align: center; color: var(--text-muted); position: absolute; }
         .hidden { display: none !important; }
+        .tool-nav { display:flex; gap:.5rem; padding: .75rem 1rem 0; background:var(--panel-bg); border-bottom:1px solid var(--border); }
+        .tool-tab { border:0; background:transparent; color:var(--text-muted); padding:.75rem 1rem; font-weight:700; cursor:pointer; border-bottom:3px solid transparent; }
+        .tool-tab.active { color:var(--primary); border-color:var(--primary); }
+        .tool-page { flex:1; min-height:0; }
+        .pdf-workspace { max-width:1050px; margin:1.5rem auto; padding:0 1rem 2rem; display:grid; grid-template-columns: minmax(0,1fr) minmax(280px,380px); gap:1rem; }
+        .tool-card { background:white; border:1px solid var(--border); border-radius:10px; padding:1.25rem; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+        .tool-card h2 { font-size:1.1rem; margin-bottom:.5rem; }
+        .tool-card p, .hint { color:var(--text-muted); font-size:.9rem; line-height:1.5; }
+        .pdf-list { margin:.75rem 0; padding-left:1.25rem; color:var(--text-main); }
+        .signature-pad { width:100%; height:160px; border:1px dashed #9ca3af; border-radius:8px; touch-action:none; background:#fff; }
+        .pdf-preview { width:100%; min-height:360px; border:1px solid var(--border); border-radius:8px; background:#f9fafb; }
+        .dimension-row { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
+        .dimension-row input { width:100%; padding:.55rem; border:1px solid var(--border); border-radius:4px; }
+        .status { min-height:1.25rem; color:var(--primary); font-size:.88rem; }
 
         /* Responsive Layout for Mobile Phones */
         @media (max-width: 768px) {
@@ -79,6 +94,8 @@
             .workspace { flex-direction: column; height: auto; overflow: visible; }
             .controls-panel { width: 100%; }
             .canvas-container { min-height: 300px; }
+            .pdf-workspace { grid-template-columns:1fr; }
+            body { min-height:100vh; }
         }
     </style>
 </head>
@@ -89,7 +106,12 @@
         <div class="ad-banner-top">AdSense Banner Space</div>
     </header>
 
-    <div class="workspace">
+    <nav class="tool-nav" aria-label="Utility tools">
+        <button class="tool-tab active" data-tool="imagePage">Image tools</button>
+        <button class="tool-tab" data-tool="pdfPage">PDF tools</button>
+    </nav>
+
+    <section id="imagePage" class="tool-page workspace">
         <div class="controls-panel">
             
             <div class="control-group">
@@ -131,6 +153,16 @@
                 </div>
             </div>
 
+            <div class="control-group">
+                <label>Resize (pixels)</label>
+                <div class="dimension-row">
+                    <input type="number" id="resizeWidth" min="1" max="12000" placeholder="Width">
+                    <input type="number" id="resizeHeight" min="1" max="12000" placeholder="Height">
+                </div>
+                <label style="display:flex;gap:.5rem;align-items:center;font-weight:500;border:0"><input type="checkbox" id="lockAspect" checked style="width:auto"> Keep aspect ratio</label>
+                <button class="btn btn-secondary" id="resetResize">Reset to original size</button>
+            </div>
+
             <div class="control-group mt-1">
                 <label>4. Export Options</label>
                 <div class="flex-col">
@@ -153,13 +185,47 @@
                 <img id="cropTarget" src="" alt="Crop Target">
             </div>
         </div>
-    </div>
+    </section>
+
+    <section id="pdfPage" class="tool-page hidden">
+      <div class="pdf-workspace">
+        <div class="flex-col">
+          <article class="tool-card">
+            <h2>Merge PDF files</h2>
+            <p>Choose PDFs in the order you want them merged. Files are processed in your browser.</p>
+            <input type="file" id="mergeInput" accept="application/pdf,.pdf" multiple>
+            <ol class="pdf-list" id="mergeList"></ol>
+            <button class="btn btn-primary" id="mergeBtn">Merge and download PDF</button>
+            <p class="status" id="mergeStatus" aria-live="polite"></p>
+          </article>
+          <article class="tool-card">
+            <h2>Draw a signature</h2>
+            <p>Draw with a mouse, stylus, or finger. This adds a visible signature mark to the selected page; it is not a certificate based digital signature.</p>
+            <canvas id="signaturePad" class="signature-pad" aria-label="Signature drawing area"></canvas>
+            <div class="flex-row mt-1"><button class="btn btn-secondary" id="clearSignature">Clear</button><button class="btn btn-primary" id="applySignature">Add signature to PDF</button></div>
+            <p class="status" id="signStatus" aria-live="polite"></p>
+          </article>
+        </div>
+        <article class="tool-card">
+          <h2>Sign a PDF</h2>
+          <p>Load a PDF, pick a page, then add your drawn signature near the bottom of that page.</p>
+          <input type="file" id="signInput" accept="application/pdf,.pdf">
+          <div class="flex-row mt-1" style="align-items:center"><label for="signPage">Page</label><input type="number" id="signPage" min="1" value="1" style="width:90px;padding:.5rem;border:1px solid var(--border);border-radius:4px"><span id="pageCount" class="hint"></span></div>
+          <div class="hint mt-1">Preview</div><iframe id="pdfPreview" class="pdf-preview" title="PDF page preview"></iframe>
+        </article>
+      </div>
+    </section>
 
     <script>
         let uploadedFiles = []; 
         let activeIndex = -1;
         let cropper = null;
         let isCropping = false;
+        let originalDimensions = null;
+        let mergeFiles = [];
+        let signPdfBytes = null;
+        let signPdfUrl = null;
+        let signatureHasInk = false;
 
         const fileInput = document.getElementById('imageInput');
         const gallery = document.getElementById('thumbnailGallery');
@@ -240,6 +306,10 @@
             sizeDisplay.style.display = 'block';
 
             document.getElementById('origSize').innerText = formatBytes(uploadedFiles[activeIndex].originalSize);
+            const activeImage = uploadedFiles[activeIndex].imgObject;
+            originalDimensions = { width: activeImage.naturalWidth, height: activeImage.naturalHeight };
+            document.getElementById('resizeWidth').value = activeImage.naturalWidth;
+            document.getElementById('resizeHeight').value = activeImage.naturalHeight;
             drawCanvas();
         }
 
@@ -247,14 +317,40 @@
             if (activeIndex === -1 || isCropping) return;
             const img = new Image();
             img.onload = () => {
-                canvas.width = img.width;
-                canvas.height = img.height;
+                const dims = getOutputDimensions(img.width, img.height);
+                canvas.width = dims.width;
+                canvas.height = dims.height;
                 ctx.filter = `brightness(${brightnessSlider.value}%) contrast(${contrastSlider.value}%)`;
                 ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
                 calculateEstimatedSize();
             };
             img.src = uploadedFiles[activeIndex].currentSrc;
         }
+
+        function getOutputDimensions(width, height) {
+            const outWidth = Math.max(1, Math.min(12000, parseInt(document.getElementById('resizeWidth').value, 10) || width));
+            const outHeight = Math.max(1, Math.min(12000, parseInt(document.getElementById('resizeHeight').value, 10) || height));
+            return { width: outWidth, height: outHeight };
+        }
+
+        document.getElementById('resizeWidth').addEventListener('input', (e) => {
+            if (document.getElementById('lockAspect').checked && originalDimensions && e.target.value) {
+                document.getElementById('resizeHeight').value = Math.max(1, Math.round(Number(e.target.value) * originalDimensions.height / originalDimensions.width));
+            }
+            drawCanvas();
+        });
+        document.getElementById('resizeHeight').addEventListener('input', (e) => {
+            if (document.getElementById('lockAspect').checked && originalDimensions && e.target.value) {
+                document.getElementById('resizeWidth').value = Math.max(1, Math.round(Number(e.target.value) * originalDimensions.width / originalDimensions.height));
+            }
+            drawCanvas();
+        });
+        document.getElementById('resetResize').addEventListener('click', () => {
+            if (!originalDimensions) return;
+            document.getElementById('resizeWidth').value = originalDimensions.width;
+            document.getElementById('resizeHeight').value = originalDimensions.height;
+            drawCanvas();
+        });
 
         function calculateEstimatedSize() {
             const format = formatSelect.value;
@@ -301,7 +397,11 @@
 
         btnApplyCrop.addEventListener('click', () => {
             if (!cropper) return;
-            uploadedFiles[activeIndex].currentSrc = cropper.getCroppedCanvas().toDataURL('image/jpeg', 1.0);
+            const cropped = cropper.getCroppedCanvas();
+            uploadedFiles[activeIndex].currentSrc = cropped.toDataURL('image/jpeg', 1.0);
+            originalDimensions = { width: cropped.width, height: cropped.height };
+            document.getElementById('resizeWidth').value = cropped.width;
+            document.getElementById('resizeHeight').value = cropped.height;
             cancelCrop();
             renderGallery();
             drawCanvas();
@@ -330,8 +430,9 @@
                 const tempCtx = tempCanvas.getContext('2d');
                 const img = new Image();
                 img.onload = () => {
-                    tempCanvas.width = img.width;
-                    tempCanvas.height = img.height;
+                    const dims = getOutputDimensions(img.width, img.height);
+                    tempCanvas.width = dims.width;
+                    tempCanvas.height = dims.height;
                     tempCtx.filter = `brightness(${brightnessSlider.value}%) contrast(${contrastSlider.value}%)`;
                     tempCtx.drawImage(img, 0, 0, tempCanvas.width, tempCanvas.height);
                     resolve(tempCanvas);
@@ -470,6 +571,96 @@
 
             downloadIndividuallyBtn.innerText = originalText;
             downloadIndividuallyBtn.disabled = false;
+        });
+
+        // Switch between the image and PDF utility workspaces.
+        document.querySelectorAll('.tool-tab').forEach((tab) => tab.addEventListener('click', () => {
+            document.querySelectorAll('.tool-tab').forEach((item) => item.classList.toggle('active', item === tab));
+            document.querySelectorAll('.tool-page').forEach((page) => page.classList.toggle('hidden', page.id !== tab.dataset.tool));
+            if (tab.dataset.tool === 'pdfPage') sizePad();
+        }));
+
+        const mergeInput = document.getElementById('mergeInput');
+        mergeInput.addEventListener('change', () => {
+            mergeFiles = Array.from(mergeInput.files || []);
+            document.getElementById('mergeList').innerHTML = '';
+            mergeFiles.forEach((file) => {
+                const li = document.createElement('li');
+                li.textContent = `${file.name} (${formatBytes(file.size)})`;
+                document.getElementById('mergeList').appendChild(li);
+            });
+            document.getElementById('mergeStatus').textContent = `${mergeFiles.length} file(s) selected. Merge order follows the selection order.`;
+        });
+
+        document.getElementById('mergeBtn').addEventListener('click', async () => {
+            const status = document.getElementById('mergeStatus');
+            if (mergeFiles.length < 2) { status.textContent = 'Select at least two PDF files.'; return; }
+            const button = document.getElementById('mergeBtn'); button.disabled = true; status.textContent = 'Merging PDFs…';
+            try {
+                const { PDFDocument } = PDFLib;
+                const merged = await PDFDocument.create();
+                for (const file of mergeFiles) {
+                    if (file.size > 100 * 1024 * 1024) throw new Error(`${file.name} is over the 100 MB per-file limit.`);
+                    const source = await PDFDocument.load(await file.arrayBuffer());
+                    const pages = await merged.copyPages(source, source.getPageIndices());
+                    pages.forEach((page) => merged.addPage(page));
+                }
+                downloadBytes(await merged.save(), 'application/pdf', 'merged-document.pdf');
+                status.textContent = 'Merged PDF downloaded.';
+            } catch (error) { status.textContent = error.message || 'Could not merge these PDFs. Check that they are valid and not password protected.'; }
+            finally { button.disabled = false; }
+        });
+
+        function downloadBytes(bytes, type, name) {
+            const url = URL.createObjectURL(new Blob([bytes], { type }));
+            const link = document.createElement('a'); link.href = url; link.download = name; link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+        }
+
+        document.getElementById('signInput').addEventListener('change', async (event) => {
+            const file = event.target.files[0]; if (!file) return;
+            const status = document.getElementById('signStatus'); status.textContent = 'Loading PDF…';
+            try {
+                if (file.size > 100 * 1024 * 1024) throw new Error('PDF exceeds the 100 MB limit.');
+                signPdfBytes = await file.arrayBuffer();
+                const pdf = await PDFLib.PDFDocument.load(signPdfBytes);
+                document.getElementById('signPage').max = pdf.getPageCount();
+                document.getElementById('signPage').value = 1;
+                document.getElementById('pageCount').textContent = `of ${pdf.getPageCount()}`;
+                if (signPdfUrl) URL.revokeObjectURL(signPdfUrl);
+                signPdfUrl = URL.createObjectURL(file);
+                document.getElementById('pdfPreview').src = `${signPdfUrl}#page=1&toolbar=0`;
+                status.textContent = 'PDF ready. Draw your signature, then add it to the selected page.';
+            } catch (error) { signPdfBytes = null; status.textContent = error.message || 'Could not open this PDF. Password protected files are not supported.'; }
+        });
+        document.getElementById('signPage').addEventListener('change', (event) => {
+            if (signPdfUrl) document.getElementById('pdfPreview').src = `${signPdfUrl}#page=${Math.max(1, Number(event.target.value) || 1)}&toolbar=0`;
+        });
+
+        const pad = document.getElementById('signaturePad'); const padCtx = pad.getContext('2d');
+        function sizePad() { const ratio = window.devicePixelRatio || 1; const rect = pad.getBoundingClientRect(); pad.width = rect.width * ratio; pad.height = rect.height * ratio; padCtx.setTransform(ratio, 0, 0, ratio, 0, 0); padCtx.strokeStyle = '#172554'; padCtx.lineWidth = 2.5; padCtx.lineCap = 'round'; padCtx.lineJoin = 'round'; }
+        sizePad(); window.addEventListener('resize', sizePad);
+        let drawing = false;
+        function padPoint(event) { const rect = pad.getBoundingClientRect(); return { x: event.clientX - rect.left, y: event.clientY - rect.top }; }
+        pad.addEventListener('pointerdown', (event) => { drawing = true; pad.setPointerCapture(event.pointerId); const p = padPoint(event); padCtx.beginPath(); padCtx.moveTo(p.x, p.y); signatureHasInk = true; });
+        pad.addEventListener('pointermove', (event) => { if (!drawing) return; const p = padPoint(event); padCtx.lineTo(p.x, p.y); padCtx.stroke(); });
+        ['pointerup','pointercancel'].forEach((name) => pad.addEventListener(name, () => { drawing = false; }));
+        document.getElementById('clearSignature').addEventListener('click', () => { padCtx.clearRect(0, 0, pad.width, pad.height); signatureHasInk = false; });
+        document.getElementById('applySignature').addEventListener('click', async () => {
+            const status = document.getElementById('signStatus');
+            if (!signPdfBytes) { status.textContent = 'Choose a PDF first.'; return; }
+            if (!signatureHasInk) { status.textContent = 'Draw a signature first.'; return; }
+            try {
+                const { PDFDocument } = PDFLib;
+                const pdf = await PDFDocument.load(signPdfBytes);
+                const pageNumber = Math.max(1, Math.min(pdf.getPageCount(), Number(document.getElementById('signPage').value) || 1));
+                const page = pdf.getPage(pageNumber - 1); const { width, height } = page.getSize();
+                const png = await pdf.embedPng(pad.toDataURL('image/png'));
+                const sigWidth = Math.min(width * .3, 180); const sigHeight = sigWidth * png.height / png.width;
+                page.drawImage(png, { x: 36, y: 30, width: sigWidth, height: sigHeight });
+                downloadBytes(await pdf.save(), 'application/pdf', 'signed-document.pdf');
+                status.textContent = `Signature added to page ${pageNumber}; signed PDF downloaded.`;
+            } catch (error) { status.textContent = error.message || 'Could not add the signature to this PDF.'; }
         });
     </script>
 </body>
