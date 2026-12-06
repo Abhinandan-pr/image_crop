@@ -3,7 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ImgCraft Studio | Pro Image Editor & Compressor</title>
+    <title>ImgCraft — Free Image Compressor, Resizer & PDF Tools</title>
+    <meta name="description" content="Compress, resize and crop images, merge PDFs, or add a drawn signature. Free browser based tools that process your files on your device.">
+    <meta name="theme-color" content="#f8f9fc">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="ImgCraft — Free Image and PDF Tools">
+    <meta property="og:description" content="Resize and compress images, crop photos, merge PDFs and add a drawn signature in your browser.">
     
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" rel="stylesheet">
@@ -12,103 +17,41 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 
     <style>
-        :root {
-            --primary: #4F46E5;
-            --primary-hover: #4338CA;
-            --bg: #F3F4F6;
-            --panel-bg: #FFFFFF;
-            --text-main: #1F2937;
-            --text-muted: #6B7280;
-            --border: #E5E7EB;
-            --success: #10B981;
-            --success-hover: #059669;
-            --accent: #F59E0B;
-        }
-
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
-        body { background-color: var(--bg); color: var(--text-main); display: flex; flex-direction: column; height: 100vh; }
-        
-        header { background-color: var(--panel-bg); padding: 1rem 2rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
-        .logo { font-size: 1.5rem; font-weight: bold; color: var(--primary); }
-        .ad-banner-top { background-color: #e5e7eb; padding: 10px 20px; border-radius: 4px; font-size: 0.8rem; color: var(--text-muted); border: 1px dashed #9ca3af; }
-
-        .workspace { display: flex; flex: 1; overflow: hidden; padding: 1rem; gap: 1rem; }
-        
-        /* Sidebar Panel (Scrollable for mobile/small screens) */
-        .controls-panel { width: 380px; background: var(--panel-bg); border-radius: 8px; padding: 1.5rem; overflow-y: auto; box-shadow: 0 1px 3px rgba(0,0,0,0.1); display: flex; flex-direction: column; gap: 1.5rem; }
-        .control-group { display: flex; flex-direction: column; gap: 0.5rem; }
-        .control-group label { font-weight: 600; font-size: 0.95rem; border-bottom: 2px solid var(--bg); padding-bottom: 4px; }
-        .control-group span { font-size: 0.85rem; color: var(--text-muted); display: flex; justify-content: space-between; }
-        
-        input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; }
-        select, input[type="file"] { width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 4px; cursor: pointer; background: white; }
-        
-        .btn { padding: 0.75rem; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; transition: background 0.2s; text-align: center; font-size: 0.95rem; }
-        .btn-primary { background-color: var(--primary); color: white; flex: 1; }
-        .btn-primary:hover { background-color: var(--primary-hover); }
-        .btn-secondary { background-color: #E5E7EB; color: var(--text-main); flex: 1; }
-        .btn-secondary:hover { background-color: #D1D5DB; }
-        .btn-success { background-color: var(--success); color: white; flex: 1; }
-        .btn-success:hover { background-color: var(--success-hover); }
-        .btn-accent { background-color: var(--accent); color: white; flex: 1; }
-        .btn-accent:hover { background-color: #D97706; }
-
-        .flex-row { display: flex; gap: 0.5rem; }
-        .flex-col { display: flex; flex-direction: column; gap: 0.5rem; }
-        .mt-1 { margin-top: 0.5rem; }
-
-        .gallery { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 5px; }
-        .thumbnail { width: 60px; height: 60px; object-fit: cover; border-radius: 4px; border: 2px solid transparent; cursor: pointer; opacity: 0.6; transition: 0.2s; }
-        .thumbnail:hover { opacity: 1; }
-        .thumbnail.active { border-color: var(--primary); opacity: 1; }
-
-        .size-alert { background-color: #EEF2FF; border: 1px solid #C7D2FE; padding: 10px; border-radius: 6px; font-size: 0.85rem; }
-        .size-alert strong { color: var(--primary); }
-
-        .main-area { flex: 1; display: flex; flex-direction: column; gap: 1rem; }
-        .canvas-container { flex: 1; background: var(--panel-bg); border-radius: 8px; display: flex; align-items: center; justify-content: center; padding: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1); overflow: hidden; background-image: radial-gradient(#d1d5db 1px, transparent 1px); background-size: 20px 20px; position: relative; }
-        
-        img#cropTarget { max-width: 100%; max-height: 100%; display: none; }
-        canvas#previewCanvas { max-width: 100%; max-height: 100%; object-fit: contain; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-        
-        .empty-state { text-align: center; color: var(--text-muted); position: absolute; }
-        .hidden { display: none !important; }
-        .tool-nav { display:flex; gap:.5rem; padding: .75rem 1rem 0; background:var(--panel-bg); border-bottom:1px solid var(--border); }
-        .tool-tab { border:0; background:transparent; color:var(--text-muted); padding:.75rem 1rem; font-weight:700; cursor:pointer; border-bottom:3px solid transparent; }
-        .tool-tab.active { color:var(--primary); border-color:var(--primary); }
-        .tool-page { flex:1; min-height:0; }
-        .pdf-workspace { max-width:1050px; margin:1.5rem auto; padding:0 1rem 2rem; display:grid; grid-template-columns: minmax(0,1fr) minmax(280px,380px); gap:1rem; }
-        .tool-card { background:white; border:1px solid var(--border); border-radius:10px; padding:1.25rem; box-shadow:0 1px 3px rgba(0,0,0,.06); }
-        .tool-card h2 { font-size:1.1rem; margin-bottom:.5rem; }
-        .tool-card p, .hint { color:var(--text-muted); font-size:.9rem; line-height:1.5; }
-        .pdf-list { margin:.75rem 0; padding-left:1.25rem; color:var(--text-main); }
-        .signature-pad { width:100%; height:160px; border:1px dashed #9ca3af; border-radius:8px; touch-action:none; background:#fff; }
-        .pdf-preview { width:100%; min-height:360px; border:1px solid var(--border); border-radius:8px; background:#f9fafb; }
-        .dimension-row { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
-        .dimension-row input { width:100%; padding:.55rem; border:1px solid var(--border); border-radius:4px; }
-        .status { min-height:1.25rem; color:var(--primary); font-size:.88rem; }
-
-        /* Responsive Layout for Mobile Phones */
-        @media (max-width: 768px) {
-            body { height: auto; overflow: auto; }
-            .workspace { flex-direction: column; height: auto; overflow: visible; }
-            .controls-panel { width: 100%; }
-            .canvas-container { min-height: 300px; }
-            .pdf-workspace { grid-template-columns:1fr; }
-            body { min-height:100vh; }
-        }
+        :root{--primary:#5145e5;--primary-hover:#4035cc;--bg:#f6f7fb;--panel-bg:#fff;--text-main:#20243a;--text-muted:#697087;--border:#e4e7ef;--success:#16845b;--success-hover:#116c4a;--accent:#d97706;--shadow:0 12px 34px rgba(28,34,66,.07)}
+        *{box-sizing:border-box;margin:0;padding:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+        body{background:var(--bg);color:var(--text-main);min-height:100vh;display:flex;flex-direction:column;line-height:1.5}
+        header{background:#fff;border-bottom:1px solid var(--border);height:68px;padding:0 max(1.25rem,calc((100vw - 1200px)/2));display:flex;justify-content:space-between;align-items:center}
+        .brand{display:flex;align-items:center;gap:.65rem;color:var(--text-main);text-decoration:none;font-size:1.15rem;font-weight:800;letter-spacing:-.04em}.brand-mark{width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#665af4,#4035ca);color:#fff;display:grid;place-items:center;font-size:1rem}.brand strong{color:var(--primary)}
+        .header-note{color:var(--text-muted);font-size:.84rem}.hero{max-width:1200px;width:100%;margin:0 auto;padding:2.1rem 1.5rem 1.25rem}.eyebrow{color:var(--primary);font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:.12em}.hero h1{font-size:clamp(1.8rem,4vw,2.65rem);letter-spacing:-.055em;line-height:1.12;margin:.45rem 0 .65rem}.hero p{max-width:710px;color:var(--text-muted);font-size:1rem}.trust-points{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:1rem}.trust-points span{background:#fff;border:1px solid var(--border);border-radius:99px;padding:.35rem .7rem;font-size:.78rem;color:#47506b}
+        .ad-slot{display:none;max-width:970px;min-height:100px;margin:0 auto 1rem;padding:.45rem;text-align:center;color:#8790a3;font-size:.68rem;letter-spacing:.08em;text-transform:uppercase}.ad-slot ins{display:block;min-height:90px}
+        .workspace{display:flex;min-height:600px;padding:1rem max(1rem,calc((100vw - 1200px)/2));gap:1rem}.controls-panel{width:355px;flex:none;background:#fff;border:1px solid var(--border);border-radius:14px;padding:1.25rem;overflow-y:auto;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:1.15rem}.control-group{display:flex;flex-direction:column;gap:.5rem}.control-group>label{font-weight:700;font-size:.86rem;color:#343b55}.control-group span{font-size:.82rem;color:var(--text-muted);display:flex;justify-content:space-between}input[type=range]{width:100%;accent-color:var(--primary);cursor:pointer}select,input[type=file]{width:100%;padding:.62rem;border:1px solid var(--border);border-radius:8px;cursor:pointer;background:#fff;color:var(--text-main);font-size:.85rem}.btn{padding:.72rem .85rem;border:0;border-radius:8px;font-weight:700;cursor:pointer;transition:background .18s,transform .18s;text-align:center;font-size:.86rem}.btn:hover{transform:translateY(-1px)}.btn:focus-visible,.tool-tab:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #b8b3ff;outline-offset:2px}.btn-primary{background:var(--primary);color:#fff;flex:1}.btn-primary:hover{background:var(--primary-hover)}.btn-secondary{background:#f0f1f7;color:var(--text-main);flex:1}.btn-secondary:hover{background:#e2e4ee}.btn-success{background:var(--success);color:#fff;flex:1}.btn-success:hover{background:var(--success-hover)}.btn-accent{background:#fff4e5;color:#9a5200;flex:1}.btn-accent:hover{background:#ffebd1}.flex-row{display:flex;gap:.5rem}.flex-col{display:flex;flex-direction:column;gap:.5rem}.mt-1{margin-top:.5rem}.gallery{display:flex;gap:8px;overflow-x:auto;padding-bottom:5px}.thumbnail{width:54px;height:54px;object-fit:cover;border-radius:8px;border:2px solid transparent;cursor:pointer;opacity:.7}.thumbnail:hover{opacity:1}.thumbnail.active{border-color:var(--primary);opacity:1}.size-alert{background:#f1f0ff;border:1px solid #d9d6ff;padding:10px;border-radius:8px;font-size:.82rem}.size-alert strong{color:var(--primary)}
+        .main-area{flex:1;min-width:0;display:flex;flex-direction:column;gap:.8rem}.canvas-container{flex:1;min-height:470px;background:#fff;border:1px solid var(--border);border-radius:14px;display:flex;align-items:center;justify-content:center;padding:1rem;box-shadow:var(--shadow);overflow:hidden;background-image:radial-gradient(#e4e6ee 1px,transparent 1px);background-size:20px 20px;position:relative}.main-toolbar{height:43px;display:flex;align-items:center;justify-content:space-between;color:var(--text-muted);font-size:.82rem;padding:0 .2rem}.main-toolbar strong{color:var(--text-main)}img#cropTarget{max-width:100%;max-height:100%;display:none}canvas#previewCanvas{max-width:100%;max-height:100%;object-fit:contain;box-shadow:0 4px 12px rgba(0,0,0,.12)}.empty-state{text-align:center;color:var(--text-muted);position:absolute}.empty-icon{width:56px;height:56px;margin:0 auto .75rem;border-radius:16px;background:#f0efff;color:var(--primary);display:grid;place-items:center;font-size:1.4rem}.hidden{display:none!important}
+        .tool-nav{display:flex;gap:.35rem;max-width:1200px;width:100%;margin:0 auto;padding:0 1.5rem;border-bottom:1px solid var(--border)}.tool-tab{border:0;background:transparent;color:var(--text-muted);padding:.7rem .95rem;font-weight:700;cursor:pointer;border-bottom:2px solid transparent}.tool-tab.active{color:var(--primary);border-color:var(--primary)}.tool-page{width:100%}.pdf-workspace{max-width:1050px;margin:1.5rem auto;padding:0 1rem 2rem;display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,380px);gap:1rem}.tool-card,.content-card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:1.2rem;box-shadow:var(--shadow)}.tool-card h2,.content-card h2{font-size:1.05rem;letter-spacing:-.02em;margin-bottom:.4rem}.tool-card p,.hint{color:var(--text-muted);font-size:.87rem;line-height:1.55;margin-bottom:.7rem}.pdf-list{margin:.7rem 0;padding-left:1.25rem}.signature-pad{width:100%;height:160px;border:1px dashed #aab0c3;border-radius:8px;touch-action:none;background:#fff}.pdf-preview{width:100%;min-height:360px;border:1px solid var(--border);border-radius:8px;background:#f9fafb}.dimension-row{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}.dimension-row input{width:100%;padding:.55rem;border:1px solid var(--border);border-radius:7px}.status{min-height:1.25rem;color:var(--primary);font-size:.84rem}
+        .below-ad{max-width:970px;width:calc(100% - 2rem);margin:0 auto 1rem}.learn{max-width:1100px;width:100%;margin:0 auto;padding:1.25rem 1rem 3rem}.learn h2{font-size:1.5rem;letter-spacing:-.04em;margin:.5rem 0 1rem}.learn-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}.content-card{box-shadow:none}.content-card p,.content-card li{font-size:.9rem;color:var(--text-muted);line-height:1.65}.content-card h3{font-size:1rem;margin-bottom:.45rem}.content-card details{border-top:1px solid var(--border);padding:.8rem 0}.content-card summary{cursor:pointer;font-weight:700}.content-card details p{margin:.5rem 0 0}.policy{margin-top:1rem}.site-footer{background:#fff;border-top:1px solid var(--border);padding:1.35rem max(1rem,calc((100vw - 1100px)/2));display:flex;justify-content:space-between;gap:1rem;color:var(--text-muted);font-size:.82rem}.site-footer a{color:var(--primary);text-decoration:none;margin-left:.8rem}.site-footer a:hover{text-decoration:underline}
+        @media(max-width:800px){header{height:60px}.header-note{display:none}.hero{padding:1.5rem 1rem 1rem}.workspace{flex-direction:column;padding:.75rem 1rem;min-height:0}.controls-panel{width:100%;overflow:visible}.canvas-container{min-height:320px}.pdf-workspace{grid-template-columns:1fr}.learn-grid{grid-template-columns:1fr}.site-footer{flex-direction:column}.tool-nav{padding:0 1rem}}
     </style>
 </head>
 <body>
 
     <header>
-        <div class="logo">ImgCraft Studio</div>
-        <div class="ad-banner-top">AdSense Banner Space</div>
+        <a class="brand" href="#top" aria-label="ImgCraft home"><span class="brand-mark">✦</span><span>Img<strong>Craft</strong></span></a>
+        <div class="header-note">Simple tools for everyday files</div>
     </header>
 
+    <main id="top">
+    <section class="hero">
+        <div class="eyebrow">Free online file tools</div>
+        <h1>Get your images and PDFs ready in minutes.</h1>
+        <p>Crop, resize and compress pictures, or merge and sign PDFs. Choose a tool, make your changes, and download your file. Your files are processed in your browser.</p>
+        <div class="trust-points"><span>✓ No account needed</span><span>✓ Works on mobile</span><span>✓ Files stay on your device</span></div>
+    </section>
+
+    <!-- AdSense setup: replace the publisher and numeric slot IDs in the script below. Keep ads visually distinct from tool controls. -->
+    <div class="ad-slot" data-ad-slot="REPLACE_WITH_TOP_SLOT_ID" aria-label="Advertisement"><span>Advertisement</span><ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-REPLACE_WITH_YOUR_PUBLISHER_ID" data-ad-slot="REPLACE_WITH_TOP_SLOT_ID" data-ad-format="auto" data-full-width-responsive="true"></ins></div>
+
     <nav class="tool-nav" aria-label="Utility tools">
-        <button class="tool-tab active" data-tool="imagePage">Image tools</button>
-        <button class="tool-tab" data-tool="pdfPage">PDF tools</button>
+        <button class="tool-tab active" data-tool="imagePage" aria-controls="imagePage">Image tools</button>
+        <button class="tool-tab" data-tool="pdfPage" aria-controls="pdfPage">PDF tools</button>
     </nav>
 
     <section id="imagePage" class="tool-page workspace">
@@ -116,7 +59,8 @@
             
             <div class="control-group">
                 <label>1. Upload Images</label>
-                <input type="file" id="imageInput" accept="image/png, image/jpeg, image/webp" multiple>
+                <input type="file" id="imageInput" accept="image/png, image/jpeg, image/webp" multiple aria-label="Choose images to crop, resize, or compress">
+                <span class="hint">JPG, PNG, or WebP · Select multiple for batch export</span>
                 <div class="gallery" id="thumbnailGallery"></div>
             </div>
 
@@ -148,13 +92,13 @@
                 </div>
 
                 <div class="size-alert" id="sizeDisplay" style="display: none;">
-                    Current Orig. Size: <span id="origSize">0 KB</span><br>
-                    Est. Output Size: <strong id="newSize">0 KB</strong>
+                    Original file: <span id="origSize">0 KB</span><br>
+                    Estimated output: <strong id="newSize">0 KB</strong>
                 </div>
             </div>
 
             <div class="control-group">
-                <label>Resize (pixels)</label>
+                <label>Resize image (pixels)</label>
                 <div class="dimension-row">
                     <input type="number" id="resizeWidth" min="1" max="12000" placeholder="Width">
                     <input type="number" id="resizeHeight" min="1" max="12000" placeholder="Height">
@@ -178,8 +122,9 @@
         <div class="main-area">
             <div class="canvas-container" id="canvasContainer">
                 <div class="empty-state" id="emptyState">
-                    <h3>No Images Loaded</h3>
-                    <p>Upload files to start editing.</p>
+                    <div class="empty-icon">＋</div>
+                    <h3>Your image preview appears here</h3>
+                    <p>Choose one or more images to get started.</p>
                 </div>
                 <canvas id="previewCanvas" class="hidden"></canvas>
                 <img id="cropTarget" src="" alt="Crop Target">
@@ -192,7 +137,7 @@
         <div class="flex-col">
           <article class="tool-card">
             <h2>Merge PDF files</h2>
-            <p>Choose PDFs in the order you want them merged. Files are processed in your browser.</p>
+            <p>Combine documents into one PDF. Files are processed in your browser.</p>
             <input type="file" id="mergeInput" accept="application/pdf,.pdf" multiple>
             <ol class="pdf-list" id="mergeList"></ol>
             <button class="btn btn-primary" id="mergeBtn">Merge and download PDF</button>
@@ -208,15 +153,58 @@
         </div>
         <article class="tool-card">
           <h2>Sign a PDF</h2>
-          <p>Load a PDF, pick a page, then add your drawn signature near the bottom of that page.</p>
+          <p>Load a PDF, choose a page, then add your drawn signature near the bottom of that page.</p>
           <input type="file" id="signInput" accept="application/pdf,.pdf">
           <div class="flex-row mt-1" style="align-items:center"><label for="signPage">Page</label><input type="number" id="signPage" min="1" value="1" style="width:90px;padding:.5rem;border:1px solid var(--border);border-radius:4px"><span id="pageCount" class="hint"></span></div>
           <div class="hint mt-1">Preview</div><iframe id="pdfPreview" class="pdf-preview" title="PDF page preview"></iframe>
         </article>
       </div>
     </section>
+    </main>
+
+    <div class="ad-slot below-ad" data-ad-slot="REPLACE_WITH_CONTENT_SLOT_ID" aria-label="Advertisement"><span>Advertisement</span><ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-REPLACE_WITH_YOUR_PUBLISHER_ID" data-ad-slot="REPLACE_WITH_CONTENT_SLOT_ID" data-ad-format="auto" data-full-width-responsive="true"></ins></div>
+
+    <section class="learn" aria-labelledby="learnTitle">
+      <div class="eyebrow">How ImgCraft works</div>
+      <h2 id="learnTitle">Everyday image and PDF tasks, made simple</h2>
+      <div class="learn-grid">
+        <article class="content-card"><h3>Resize and compress images</h3><p>Choose an image, enter the output width and height, and keep the proportions linked when you want to avoid stretching. Select JPG or WebP and adjust quality to balance file size and image detail. PNG is available when you need its lossless format.</p></article>
+        <article class="content-card"><h3>Crop and prepare pictures</h3><p>Use the crop tool to frame the part of an image you need. Preview the result, adjust brightness or contrast if needed, then save a converted copy. Batch export can package multiple images into one ZIP file.</p></article>
+        <article class="content-card"><h3>Merge or sign a PDF</h3><p>Select two or more PDF files to combine their pages in the selected order. To add a signature mark, load a PDF, choose a page, draw your mark, and download the updated document. The drawn mark is not a certificate based digital signature.</p></article>
+      </div>
+      <div class="learn-grid policy">
+        <article class="content-card"><h3>Frequently asked questions</h3>
+          <details><summary>Are my files uploaded?</summary><p>Image edits and PDF operations run in your browser. The selected files are not sent to an ImgCraft server. The page does load editing libraries from a content delivery network, and advertising providers may use their own technologies when ads are enabled.</p></details>
+          <details><summary>How can I make an image file smaller?</summary><p>Reduce its pixel dimensions if the image is larger than needed, then export as JPG or WebP and lower the quality setting until the file size works for your use.</p></details>
+          <details><summary>Can I digitally certify a PDF signature?</summary><p>No. This tool places a visible image of your drawn signature on a page. It does not create a cryptographic certificate or verify the signer's identity.</p></details>
+        </article>
+        <article class="content-card" id="privacy"><h3>Privacy</h3><p>ImgCraft processes selected images and PDF files in your browser and does not upload them to an ImgCraft server. This website loads software libraries from third party CDNs. If advertising is enabled, Google and its partners may use cookies or similar technologies to serve and measure ads, subject to your region and consent choices. Before launch, publish a complete privacy policy with your business identity, contact details, data practices, and required consent information.</p></article>
+        <article class="content-card" id="about"><h3>About ImgCraft</h3><p>ImgCraft is a collection of lightweight tools for common image and PDF tasks. The goal is to make quick file preparation clear and accessible on desktop and mobile browsers. For support or feedback, add a monitored contact address here before publishing.</p></article>
+      </div>
+    </section>
+    <footer class="site-footer"><span>© <span id="yearNow">2026</span> ImgCraft. Free browser based file tools.</span><span><a href="#about">About</a><a href="#privacy">Privacy</a><a href="#learnTitle">Help & FAQ</a></span></footer>
 
     <script>
+        // AdSense: use your approved publisher ID (ca-pub-...) and numeric ad slot IDs.
+        // Replace these placeholders only after AdSense approves the site and you publish your real privacy/consent information.
+        const ADSENSE_PUBLISHER_ID = 'ca-pub-REPLACE_WITH_YOUR_PUBLISHER_ID';
+        document.getElementById('yearNow').textContent = new Date().getFullYear();
+        if (/^ca-pub-\d+$/.test(ADSENSE_PUBLISHER_ID)) {
+            const adScript = document.createElement('script');
+            adScript.async = true;
+            adScript.crossOrigin = 'anonymous';
+            adScript.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_PUBLISHER_ID}`;
+            document.head.appendChild(adScript);
+            document.querySelectorAll('.ad-slot').forEach((slot) => {
+                const ins = slot.querySelector('ins.adsbygoogle');
+                ins.dataset.adClient = ADSENSE_PUBLISHER_ID;
+                if (/^\d+$/.test(ins.dataset.adSlot)) {
+                    slot.style.display = 'block';
+                    (window.adsbygoogle = window.adsbygoogle || []).push({});
+                }
+            });
+        }
+
         let uploadedFiles = []; 
         let activeIndex = -1;
         let cropper = null;
